@@ -8,33 +8,612 @@
   <link rel="manifest" href="/Personal-Tally/manifest.json">
   <link rel="apple-touch-icon" href="/Personal-Tally/icon.png">
   <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #f1f5f9;
+    :root {
+      --primary: #1e3a8a;
+      --income: #16a34a;
+      --expense: #dc2626;
+      --church: #7c3aed;
+      --dept: #ea580c;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
     }
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 10px 0 80px 0; }
+
+    .container { padding: 4px 12px 12px 12px; max-width: 580px; margin: 0 auto; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid var(--border);
     }
+
+    .sync-bar {
+      display: flex; justify-content: flex-end; align-items: center; gap: 6px;
+      font-size: 0.72rem; color: var(--muted); padding: 0 4px 6px 4px;
+    }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+    .sync-dot.offline { background: #dc2626; }
+    .sync-dot.pending { background: #f59e0b; }
+
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+    .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .stat-val { font-size: 0.98rem; font-weight: 700; }
+    .text-inc { color: var(--income); }
+    .text-exp { color: var(--expense); }
+    .text-church { color: var(--church); }
+    .text-dept { color: var(--dept); }
+
+    .badge {
+      display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700;
+      margin-right: 5px;
+    }
+    .badge-Personal { background: #dbeafe; color: #1e40af; }
+    .badge-Church { background: #ede9fe; color: #5b21b6; }
+    .badge-Department { background: #ffedd5; color: #c2410c; }
+    .badge-Pending { background: #fef3c7; color: #92400e; font-size: 0.62rem; margin-left: 4px; }
+
+    .filter-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .filter-row input, .filter-row select {
+      flex: 1; min-width: 95px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.82rem;
+    }
+    .btn-sm {
+      padding: 6px 12px; border: none; border-radius: 6px; font-size: 0.8rem; cursor: pointer;
+      background: #e2e8f0; color: var(--text); font-weight: 600;
+    }
+
+    .txn-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .txn-item:last-child { border-bottom: none; }
+    .txn-head { font-weight: 600; font-size: 0.9rem; }
+    .txn-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .txn-amt { font-weight: 700; font-size: 0.96rem; text-align: right; }
+    .txn-actions { margin-top: 4px; display: flex; gap: 10px; justify-content: flex-end; }
+    .txn-actions button {
+      background: none; border: none; padding: 0; font-size: 0.74rem; cursor: pointer; text-decoration: underline;
+    }
+
+    .cat-row {
+      display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--border);
+      font-size: 0.88rem;
+    }
+    .cat-row:last-child { border-bottom: none; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
+      background: #ffffff; border-top: 1px solid var(--border);
+      display: flex; z-index: 30; box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+    }
+    .nav-item {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; gap: 2px;
+    }
+    .nav-item .nav-icon { font-size: 1.2rem; }
+    .nav-item.active { color: var(--primary); }
+
+    .fab {
+      position: fixed; bottom: 74px; right: 18px; width: 54px; height: 54px;
+      border-radius: 50%; background: var(--primary); color: white; font-size: 28px;
+      border: none; box-shadow: 0 4px 12px rgba(30,58,138,0.4); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; z-index: 25;
+    }
+
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      z-index: 50; align-items: flex-end; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: white; width: 100%; max-width: 500px; border-radius: 16px 16px 0 0;
+      padding: 18px; max-height: 90vh; overflow-y: auto;
+    }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 0.78rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    .form-group input, .form-group select {
+      width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.92rem;
+    }
+    .type-toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+    .type-btn {
+      flex: 1; padding: 9px; border-radius: 8px; border: 2px solid var(--border);
+      background: white; font-weight: 700; cursor: pointer; text-align: center; font-size: 0.9rem;
+    }
+    .type-btn.active-inc { border-color: var(--income); background: #dcfce7; color: var(--income); }
+    .type-btn.active-exp { border-color: var(--expense); background: #fee2e2; color: var(--expense); }
+
+    .btn-primary {
+      width: 100%; padding: 12px; background: var(--primary); color: white; border: none;
+      border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 4px;
+    }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <iframe 
-    src="https://script.google.com/macros/s/AKfycbx5KfC64xx672AwWUFrkPmOVJn_c6zsFQ1plk3MKnxy5WwwVDmH_lXFKzRtKu0B3lu4KA/exec" 
-    allow="clipboard-read; clipboard-write">
-  </iframe>
 
-  <script>
+<div class="container">
+  <div class="sync-bar">
+    <span class="sync-dot" id="syncDot"></span>
+    <span id="syncStatus">Ready</span>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="tab-dash">
+    <div class="card">
+      <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance)</div>
+      <div id="netTotal" style="font-size:1.75rem; font-weight:800; color:var(--primary);">₹0</div>
+      
+      <div class="grid-3">
+        <div class="stat-box" style="border-top: 3px solid var(--primary);">
+          <div class="stat-label">സ്വന്തം</div>
+          <div class="stat-val" id="balPersonal">₹0</div>
+        </div>
+        <div class="stat-box" style="border-top: 3px solid var(--church);">
+          <div class="stat-label">പള്ളി (Holding)</div>
+          <div class="stat-val text-church" id="balChurch">₹0</div>
+        </div>
+        <div class="stat-box" style="border-top: 3px solid var(--dept);">
+          <div class="stat-label">ഡിപ്പാർട്ട്മെന്റ്</div>
+          <div class="stat-val text-dept" id="balDept">₹0</div>
+        </div>
+      </div>
+
+      <div style="font-size:0.72rem; color:var(--muted); margin: 12px 0 4px 0; font-weight:600;">അക്കൗണ്ട് തിരിച്ചുള്ള ബാലൻസ്</div>
+      <div class="grid-3">
+        <div class="stat-box">
+          <div class="stat-label">SBI</div>
+          <div class="stat-val" id="balSBI">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Federal Bank</div>
+          <div class="stat-val" id="balFed">₹0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Cash</div>
+          <div class="stat-val" id="balCash">₹0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:8px; display:flex; justify-content:space-between; font-size:0.95rem;">
+        <span>ഈ മാസത്തെ സ്വന്തം ചിലവുകൾ</span>
+        <span id="curMonthLabel" style="font-size:0.8rem; color:var(--muted);"></span>
+      </div>
+      <div id="dashCategoryList"></div>
+    </div>
+  </div>
+
+  <!-- TALLY -->
+  <div id="tab-tally" class="hidden">
+    <div id="tallyList"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="tab-history" class="hidden">
+    <div class="card">
+      <div class="filter-row">
+        <input type="date" id="fromDate" onchange="renderAll()">
+        <input type="date" id="toDate" onchange="renderAll()">
+        <button class="btn-sm" onclick="resetFilters()">Reset</button>
+      </div>
+      <div class="filter-row">
+        <select id="filterCat" onchange="renderAll()">
+          <option value="ALL">എല്ലാം (All)</option>
+          <option value="Personal">സ്വന്തം</option>
+          <option value="Church">പള്ളി ഫണ്ട്</option>
+          <option value="Department">ഡിപ്പാർട്ട്മെന്റ്</option>
+        </select>
+        <select id="filterAcc" onchange="renderAll()">
+          <option value="ALL">എല്ലാ അക്കൗണ്ടും</option>
+          <option value="SBI">SBI</option>
+          <option value="Federal Bank">Federal Bank</option>
+          <option value="Cash">Cash</option>
+        </select>
+      </div>
+    </div>
+    <div class="card" id="txnList"></div>
+  </div>
+</div>
+
+<button class="fab" onclick="openModal()">+</button>
+
+<nav class="bottom-nav">
+  <div class="nav-item active" onclick="switchTab('dash')">
+    <span class="nav-icon">📊</span>
+    <span>ഡാഷ്‌ബോർഡ്</span>
+  </div>
+  <div class="nav-item" onclick="switchTab('tally')">
+    <span class="nav-icon">📅</span>
+    <span>മാസ ടാലി</span>
+  </div>
+  <div class="nav-item" onclick="switchTab('history')">
+    <span class="nav-icon">📋</span>
+    <span>ലിസ്റ്റ്</span>
+  </div>
+</nav>
+
+<!-- MODAL -->
+<div class="modal-bg" id="entryModal">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 id="modalTitle" style="margin:0; font-size:1.08rem;">പുതിയ എൻട്രി</h2>
+      <button onclick="closeModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
+    </div>
+
+    <input type="hidden" id="editId">
+
+    <div class="form-group">
+      <label>വിഭാഗം (Category)</label>
+      <select id="inpCat" onchange="updateHeads()">
+        <option value="Personal">സ്വന്തം വരവ് / ചിലവ് (Personal)</option>
+        <option value="Church">പള്ളി ഫണ്ട് മാറ്റം (Church In/Out)</option>
+        <option value="Department">ഡിപ്പാർട്ട്മെന്റ് ഫണ്ട് മാറ്റം (Dept In/Out)</option>
+      </select>
+    </div>
+
+    <div class="type-toggle">
+      <div class="type-btn active-exp" id="btnTypeExp" onclick="setType('Expense')">ചിലവ് / Out (-)</div>
+      <div class="type-btn" id="btnTypeInc" onclick="setType('Income')">വരവ് / In (+)</div>
+    </div>
+
+    <div class="form-group">
+      <label>തീയതി (Date)</label>
+      <input type="date" id="inpDate">
+    </div>
+
+    <div class="form-group">
+      <label>ഹെഡ് (Head)</label>
+      <select id="inpHead"></select>
+    </div>
+
+    <div class="form-group">
+      <label>അക്കൗണ്ട് (Account)</label>
+      <select id="inpAccount">
+        <option value="SBI">SBI</option>
+        <option value="Federal Bank">Federal Bank</option>
+        <option value="Cash">Cash</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>തുക (₹ Amount)</label>
+      <input type="number" id="inpAmount" placeholder="0.00" step="0.01">
+    </div>
+
+    <div class="form-group">
+      <label>കുറിപ്പ് (Note)</label>
+      <input type="text" id="inpNote" placeholder="വിവരണം...">
+    </div>
+
+    <button class="btn-primary" id="saveBtn" onclick="submitEntry()">സേവ് ചെയ്യുക</button>
+  </div>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbx5KfC64xx672AwWUFrkPmOVJn_c6zsFQ1plk3MKnxy5WwwVDmH_lXFKzRtKu0B3lu4KA/exec";
+  const CACHE_KEY = 'personal_master_cache';
+  const QUEUE_KEY = 'personal_master_queue';
+
+  let allTxns = [];
+  let syncQueue = [];
+  let currentType = 'Expense';
+  let isSyncing = false;
+
+  const headMap = {
+    Personal: {
+      Income: ['ശമ്പളം (Salary)', 'മറ്റ് വരുമാനം', 'ബോണസ്/അലവൻസ്', 'റീഫണ്ട്', 'Opening Balance'],
+      Expense: ['ഭക്ഷണം (Food)', 'യാത്ര / പെട്രോൾ', 'വീട്ടുചിലവ്', 'ബില്ലുകൾ / റീചാർജ്', 'ആരോഗ്യം / മരുന്ന്', 'വസ്ത്രം / ഷോപ്പിംഗ്', 'മറ്റുള്ളവ']
+    },
+    Church: {
+      Income: ['Church Fund In (കയ്യിൽ ലഭിച്ചത്)', 'Opening Balance'],
+      Expense: ['Church Fund Out (കൈമാറിയത് / ചിലവ്)']
+    },
+    Department: {
+      Income: ['Dept Fund In (കയ്യിൽ ലഭിച്ചത്)', 'Opening Balance'],
+      Expense: ['Dept Fund Out (ചിലവ് / കൈമാറ്റം)']
+    }
+  };
+
+  function setStatus(text, state = 'online') {
+    document.getElementById('syncStatus').innerText = text;
+    const dot = document.getElementById('syncDot');
+    dot.className = 'sync-dot' + (state === 'offline' ? ' offline' : state === 'pending' ? ' pending' : '');
+  }
+
+  function saveLocal() {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(allTxns));
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(syncQueue));
+  }
+
+  function init() {
+    document.getElementById('inpDate').value = new Date().toISOString().split('T')[0];
+    setType('Expense');
+
+    try {
+      allTxns = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
+      syncQueue = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+    } catch (e) {
+      allTxns = [];
+      syncQueue = [];
+    }
+
+    renderAll();
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/Personal-Tally/sw.js', { scope: '/Personal-Tally/' });
     }
-  </script>
+
+    window.addEventListener('online', processQueue);
+    window.addEventListener('offline', () => setStatus('Offline mode', 'offline'));
+
+    if (navigator.onLine) {
+      if (syncQueue.length > 0) processQueue();
+      else loadData();
+    } else {
+      setStatus('Offline mode', 'offline');
+    }
+  }
+
+  async function loadData() {
+    if (!navigator.onLine) { setStatus('Offline mode', 'offline'); return; }
+    setStatus('Syncing...', 'pending');
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      if (syncQueue.length === 0 && Array.isArray(data)) {
+        allTxns = data;
+        saveLocal();
+        renderAll();
+        setStatus('Synced', 'online');
+      } else {
+        processQueue();
+      }
+    } catch (err) {
+      setStatus('Offline / Sync paused', 'offline');
+    }
+  }
+
+  async function processQueue() {
+    if (isSyncing || !navigator.onLine) return;
+    if (syncQueue.length === 0) { loadData(); return; }
+
+    isSyncing = true;
+    setStatus('Syncing ' + syncQueue.length + ' pending...', 'pending');
+    const job = syncQueue[0];
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(job),
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+      });
+      const result = await res.json();
+      syncQueue.shift();
+      if (syncQueue.length === 0 && result.data) {
+        allTxns = result.data;
+      }
+      saveLocal();
+      isSyncing = false;
+      renderAll();
+      if (syncQueue.length > 0) processQueue();
+      else setStatus('Synced', 'online');
+    } catch (err) {
+      isSyncing = false;
+      setStatus('Offline (' + syncQueue.length + ' pending)', 'offline');
+    }
+  }
+
+  function switchTab(tab) {
+    document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
+    ['dash', 'tally', 'history'].forEach(id => document.getElementById('tab-' + id).classList.add('hidden'));
+    const idx = tab === 'dash' ? 0 : tab === 'tally' ? 1 : 2;
+    document.querySelectorAll('.nav-item')[idx].classList.add('active');
+    document.getElementById('tab-' + tab).classList.remove('hidden');
+  }
+
+  function setType(type) {
+    currentType = type;
+    document.getElementById('btnTypeExp').className = type === 'Expense' ? 'type-btn active-exp' : 'type-btn';
+    document.getElementById('btnTypeInc').className = type === 'Income' ? 'type-btn active-inc' : 'type-btn';
+    updateHeads();
+  }
+
+  function updateHeads() {
+    const cat = document.getElementById('inpCat').value;
+    const list = headMap[cat][currentType] || ['മറ്റുള്ളവ'];
+    document.getElementById('inpHead').innerHTML = list.map(h => `<option value="${h}">${h}</option>`).join('');
+  }
+
+  function openModal(txn = null) {
+    if (txn) {
+      document.getElementById('modalTitle').innerText = 'എൻട്രി തിരുത്തുക';
+      document.getElementById('editId').value = txn.id;
+      document.getElementById('inpCat').value = txn.category || 'Personal';
+      setType(txn.type);
+      document.getElementById('inpDate').value = txn.date;
+      document.getElementById('inpHead').value = txn.head;
+      document.getElementById('inpAccount').value = txn.account;
+      document.getElementById('inpAmount').value = txn.amount;
+      document.getElementById('inpNote').value = txn.note;
+    } else {
+      document.getElementById('modalTitle').innerText = 'പുതിയ എൻട്രി';
+      document.getElementById('editId').value = '';
+      document.getElementById('inpCat').value = 'Personal';
+      setType('Expense');
+      document.getElementById('inpDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('inpAmount').value = '';
+      document.getElementById('inpNote').value = '';
+    }
+    document.getElementById('entryModal').classList.add('open');
+  }
+
+  function closeModal() { document.getElementById('entryModal').classList.remove('open'); }
+
+  function submitEntry() {
+    const amount = parseFloat(document.getElementById('inpAmount').value);
+    if (!amount || amount <= 0) { alert('ദയവായി ശരിയായ തുക നൽകുക'); return; }
+
+    const editId = document.getElementById('editId').value;
+    const tempId = editId || ('LOCAL-' + Date.now());
+
+    const record = {
+      id: editId,
+      date: document.getElementById('inpDate').value,
+      category: document.getElementById('inpCat').value,
+      type: currentType,
+      head: document.getElementById('inpHead').value,
+      account: document.getElementById('inpAccount').value,
+      amount: amount,
+      note: document.getElementById('inpNote').value.trim()
+    };
+
+    const displayRecord = { ...record, id: tempId, pending: true };
+    if (editId) {
+      const idx = allTxns.findIndex(t => t.id === editId);
+      if (idx >= 0) allTxns[idx] = displayRecord;
+    } else {
+      allTxns.unshift(displayRecord);
+    }
+    allTxns.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    syncQueue.push({ action: 'save', record: record });
+    saveLocal();
+    closeModal();
+    renderAll();
+
+    if (navigator.onLine) processQueue();
+    else setStatus('Saved offline (' + syncQueue.length + ' pending)', 'offline');
+  }
+
+  function delTxn(id) {
+    if (!confirm('ഈ എൻട്രി ഒഴിവാക്കണോ?')) return;
+    allTxns = allTxns.filter(t => t.id !== id);
+    if (!String(id).startsWith('LOCAL-')) {
+      syncQueue.push({ action: 'delete', id: id });
+    }
+    saveLocal();
+    renderAll();
+    if (navigator.onLine) processQueue();
+    else setStatus('Offline (' + syncQueue.length + ' pending)', 'offline');
+  }
+
+  function resetFilters() {
+    ['fromDate', 'toDate'].forEach(id => document.getElementById(id).value = '');
+    ['filterCat', 'filterAcc'].forEach(id => document.getElementById(id).value = 'ALL');
+    renderAll();
+  }
+
+  function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+
+  function renderAll() {
+    let netAll = 0, balP = 0, balC = 0, balD = 0;
+    let sbi = 0, fed = 0, cash = 0;
+    const nowMonth = new Date().toISOString().slice(0, 7);
+    let pMonthCats = {};
+
+    allTxns.forEach(t => {
+      const val = t.type === 'Income' ? t.amount : -t.amount;
+      netAll += val;
+      if (t.category === 'Church') balC += val;
+      else if (t.category === 'Department') balD += val;
+      else balP += val;
+
+      if (t.account === 'SBI') sbi += val;
+      else if (t.account === 'Federal Bank') fed += val;
+      else cash += val;
+
+      if (t.category === 'Personal' && t.type === 'Expense' && t.date.startsWith(nowMonth)) {
+        pMonthCats[t.head] = (pMonthCats[t.head] || 0) + t.amount;
+      }
+    });
+
+    document.getElementById('netTotal').innerText = fmt(netAll);
+    document.getElementById('balPersonal').innerText = fmt(balP);
+    document.getElementById('balChurch').innerText = fmt(balC);
+    document.getElementById('balDept').innerText = fmt(balD);
+    document.getElementById('balSBI').innerText = fmt(sbi);
+    document.getElementById('balFed').innerText = fmt(fed);
+    document.getElementById('balCash').innerText = fmt(cash);
+    document.getElementById('curMonthLabel').innerText = nowMonth;
+
+    const dashCatDiv = document.getElementById('dashCategoryList');
+    const sortedCats = Object.entries(pMonthCats).sort((a, b) => b[1] - a[1]);
+    dashCatDiv.innerHTML = sortedCats.length 
+      ? sortedCats.map(([k, v]) => `<div class="cat-row"><span>${k}</span><strong class="text-exp">${fmt(v)}</strong></div>`).join('')
+      : '<div style="color:var(--muted); font-size:0.85rem;">ഈ മാസം സ്വന്തം ചിലവുകൾ ഒന്നുമില്ല</div>';
+
+    const monthly = {};
+    allTxns.forEach(t => {
+      if (t.category !== 'Personal') return;
+      const m = t.date.slice(0, 7);
+      if (!monthly[m]) monthly[m] = { inc: 0, exp: 0, heads: {} };
+      if (t.type === 'Income') monthly[m].inc += t.amount;
+      else {
+        monthly[m].exp += t.amount;
+        monthly[m].heads[t.head] = (monthly[m].heads[t.head] || 0) + t.amount;
+      }
+    });
+
+    const tallyDiv = document.getElementById('tallyList');
+    const months = Object.keys(monthly).sort().reverse();
+    tallyDiv.innerHTML = months.length ? months.map(m => {
+      const d = monthly[m];
+      const hRows = Object.entries(d.heads).sort((a,b) => b[1]-a[1])
+        .map(([h, amt]) => `<div class="cat-row" style="font-size:0.82rem;"><span>${h}</span><span>${fmt(amt)}</span></div>`).join('');
+      return `
+        <div class="card">
+          <div style="font-weight:700; font-size:1.05rem; margin-bottom:8px; color:var(--primary);">${m}</div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:0.9rem;">
+            <span>വരവ്: <strong class="text-inc">${fmt(d.inc)}</strong></span>
+            <span>ചിലവ്: <strong class="text-exp">${fmt(d.exp)}</strong></span>
+          </div>
+          <div style="font-size:0.85rem; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--border);">
+            മിച്ചം: <strong>${fmt(d.inc - d.exp)}</strong>
+          </div>
+          ${hRows || '<div style="font-size:0.8rem; color:var(--muted);">ചിലവുകൾ ഇല്ല</div>'}
+        </div>`;
+    }).join('') : '<div class="card">സ്വന്തം എൻട്രികൾ ലഭ്യമല്ല</div>';
+
+    const fromD = document.getElementById('fromDate').value;
+    const toD = document.getElementById('toDate').value;
+    const fCat = document.getElementById('filterCat').value;
+    const fAcc = document.getElementById('filterAcc').value;
+
+    const filtered = allTxns.filter(t => {
+      if (fromD && t.date < fromD) return false;
+      if (toD && t.date > toD) return false;
+      if (fCat !== 'ALL' && t.category !== fCat) return false;
+      if (fAcc !== 'ALL' && t.account !== fAcc) return false;
+      return true;
+    });
+
+    const listDiv = document.getElementById('txnList');
+    listDiv.innerHTML = filtered.length ? filtered.map(t => `
+      <div class="txn-item">
+        <div>
+          <div class="txn-head">
+            <span class="badge badge-${t.category}">${t.category}</span>${t.head}
+            ${t.pending ? '<span class="badge badge-Pending">Pending</span>' : ''}
+          </div>
+          <div class="txn-meta">${t.date} • ${t.account} ${t.note ? '• ' + t.note : ''}</div>
+        </div>
+        <div>
+          <div class="txn-amt ${t.type === 'Income' ? 'text-inc' : 'text-exp'}">
+            ${t.type === 'Income' ? '+' : '-'}${fmt(t.amount)}
+          </div>
+          <div class="txn-actions">
+            <button style="color:#2563eb;" onclick='openModal(${JSON.stringify(t)})'>Edit</button>
+            <button style="color:var(--expense);" onclick="delTxn('${t.id}')">Delete</button>
+          </div>
+        </div>
+      </div>
+    `).join('') : '<div style="text-align:center; color:var(--muted); padding:10px;">എൻട്രികൾ ഒന്നുമില്ല</div>';
+  }
+
+  window.onload = init;
+</script>
 </body>
 </html>
-
