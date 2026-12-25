@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Personal & Balance Master</title>
   <meta name="theme-color" content="#1e3a8a">
-  <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="/Personal-Tally/manifest.json">
+  <link rel="apple-touch-icon" href="/Personal-Tally/icon.png">
   <style>
     html, body {
       margin: 0;
@@ -32,7 +32,7 @@
 
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js');
+      navigator.serviceWorker.register('/Personal-Tally/sw.js', { scope: '/Personal-Tally/' });
     }
   </script>
 </body>
