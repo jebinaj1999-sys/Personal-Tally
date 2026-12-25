@@ -1,18 +1,19 @@
 {
   "name": "Personal & Balance Master",
   "short_name": "My Balance",
-  "start_url": "./index.html",
+  "start_url": "/Personal-Tally/index.html",
+  "scope": "/Personal-Tally/",
   "display": "standalone",
   "background_color": "#f1f5f9",
   "theme_color": "#1e3a8a",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "/Personal-Tally/icon.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "icon.png",
+      "src": "/Personal-Tally/icon.png",
       "sizes": "512x512",
       "type": "image/png"
     }
