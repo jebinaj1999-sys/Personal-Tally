@@ -155,7 +155,7 @@
   <!-- DASHBOARD (Includes Monthly Tally) -->
   <div id="tab-dash">
     <div class="card">
-      <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance)</div>
+      <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Bank + Cash)</div>
       <div id="netTotal" style="font-size:1.85rem; font-weight:800; color:var(--primary);">₹0</div>
       
       <div class="grid-2">
@@ -172,8 +172,8 @@
           <div class="stat-val text-dept" id="balDept">₹0</div>
         </div>
         <div class="stat-box clickable clickable-loan" style="border-top: 3px solid var(--loan);" onclick="openLoanModal()">
-          <div class="stat-label">കടം (Debt) ⓘ</div>
-          <div class="stat-val text-loan" id="balLoan">₹0</div>
+          <div class="stat-label">കടം (கொടുക്കാനുള്ളത്) ⓘ</div>
+          <div class="stat-val text-exp" id="balLoan">₹0</div>
         </div>
       </div>
     </div>
@@ -248,7 +248,7 @@
         <option value="Personal">സ്വന്തം വരവ് / ചിലവ് (Personal)</option>
         <option value="Church">പള്ളി ഫണ്ട് മാറ്റം (Church In/Out)</option>
         <option value="Department">ഡിപ്പാർട്ട്മെന്റ് ഫണ്ട് മാറ്റം (Dept In/Out)</option>
-        <option value="Loan">കടം / Loan (Borrowed / Repaid)</option>
+        <option value="Loan">കടം / Loan (ബാങ്ക്/ക്യാഷിൽ കൂട്ടാതെ)</option>
       </select>
     </div>
 
@@ -268,7 +268,7 @@
       <input type="text" id="inpHeadText" class="hidden" placeholder="പുതിയ ഹെഡ് / പേര് ടൈപ്പ് ചെയ്യുക..." style="margin-top:6px;">
     </div>
 
-    <div class="form-group">
+    <div class="form-group" id="accGroup">
       <label>അക്കൗണ്ട് (Account)</label>
       <select id="inpAccount">
         <option value="SBI">SBI</option>
@@ -295,7 +295,7 @@
 <div class="modal-bg" id="accountModal" onclick="if(event.target===this) closeAccountModal()">
   <div class="modal">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 style="margin:0; font-size:1.08rem; color:var(--primary);">അക്കൗണ്ട് തിരിച്ചുള്ള ബാലൻസ്</h2>
+      <h2 style="margin:0; font-size:1.08rem; color:var(--primary);">കയ്യിലുള്ള ബാലൻസ് (Bank + Cash)</h2>
       <button onclick="closeAccountModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
     </div>
     <div id="accountBreakdownBody"></div>
@@ -319,7 +319,7 @@
 <div class="modal-bg" id="loanModal" onclick="if(event.target===this) closeLoanModal()">
   <div class="modal">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 style="margin:0; font-size:1.08rem; color:var(--loan);">കടം വിവരം (Friends Debt)</h2>
+      <h2 style="margin:0; font-size:1.08rem; color:var(--loan);">കടം വിവരം (To Pay)</h2>
       <button onclick="closeLoanModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
     </div>
     <div id="loanBreakdownBody"></div>
@@ -386,7 +386,6 @@
     if (!customHeads[cat][type]) customHeads[cat][type] = [];
     if (!getHeadList(cat, type).includes(clean)) {
       customHeads[cat][type].push(clean);
-      // For Church & Loan, also add to the opposite type so balances match easily
       if (cat === 'Church' || cat === 'Loan') {
         const opp = type === 'Income' ? 'Expense' : 'Income';
         if (!customHeads[cat][opp].includes(clean)) customHeads[cat][opp].push(clean);
@@ -504,6 +503,19 @@
   function updateHeads() {
     const cat = document.getElementById('inpCat').value;
     const sel = document.getElementById('inpHead');
+    const accGroup = document.getElementById('accGroup');
+
+    // Keep Loan entries independent of Bank/Cash accounts
+    if (cat === 'Loan') {
+      accGroup.classList.add('hidden');
+      document.getElementById('btnTypeInc').innerText = 'കടം വാങ്ങിയത് (+)';
+      document.getElementById('btnTypeExp').innerText = 'തിരികെ കൊടുത്തത് (-)';
+    } else {
+      accGroup.classList.remove('hidden');
+      document.getElementById('btnTypeInc').innerText = 'വരവ് / In (+)';
+      document.getElementById('btnTypeExp').innerText = 'ചിലവ് / Out (-)';
+    }
+
     const list = getHeadList(cat, currentType);
     const opts = list.map(h => `<option value="${h}">${h}</option>`);
     opts.push(`<option value="${CUSTOM_OPT_VAL}">+ കസ്റ്റം ഹെഡ് (Add Custom)</option>`);
@@ -602,7 +614,7 @@
         document.getElementById('inpHeadText').value = txn.head;
       }
       checkCustomHead();
-      document.getElementById('inpAccount').value = txn.account;
+      document.getElementById('inpAccount').value = txn.account || 'Cash';
       document.getElementById('inpAmount').value = txn.amount;
       document.getElementById('inpNote').value = txn.note;
     } else {
@@ -642,7 +654,7 @@
       category: catVal,
       type: currentType,
       head: headVal,
-      account: document.getElementById('inpAccount').value,
+      account: catVal === 'Loan' ? 'Loan' : document.getElementById('inpAccount').value,
       amount: amount,
       note: document.getElementById('inpNote').value.trim()
     };
@@ -686,7 +698,7 @@
   function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
   function renderAll() {
-    let netAll = 0, balP = 0, balC = 0, balD = 0, balL = 0;
+    let netPhysical = 0, balP = 0, balC = 0, balD = 0, balL = 0;
     let sbi = 0, fed = 0, cash = 0;
     const nowMonth = new Date().toISOString().slice(0, 7);
     let pMonthCats = {};
@@ -695,23 +707,27 @@
 
     allTxns.forEach(t => {
       const val = t.type === 'Income' ? t.amount : -t.amount;
-      netAll += val;
-      if (t.category === 'Church') {
-        balC += val;
-        lastChurchHeads[t.head] = (lastChurchHeads[t.head] || 0) + val;
-      } else if (t.category === 'Department') {
-        balD += val;
-      } else if (t.category === 'Loan') {
+
+      if (t.category === 'Loan') {
+        // Loan is tracked separately as debt to pay, NOT added to physical Bank/Cash balance
         balL += val;
         const lKey = (t.head || 'കടം').trim();
         lastLoanHeads[lKey] = (lastLoanHeads[lKey] || 0) + val;
       } else {
-        balP += val;
-      }
+        netPhysical += val;
+        if (t.category === 'Church') {
+          balC += val;
+          lastChurchHeads[t.head] = (lastChurchHeads[t.head] || 0) + val;
+        } else if (t.category === 'Department') {
+          balD += val;
+        } else {
+          balP += val;
+        }
 
-      if (t.account === 'SBI') sbi += val;
-      else if (t.account === 'Federal Bank') fed += val;
-      else cash += val;
+        if (t.account === 'SBI') sbi += val;
+        else if (t.account === 'Federal Bank') fed += val;
+        else cash += val;
+      }
 
       if (t.category === 'Personal' && t.type === 'Expense' && t.date.startsWith(nowMonth)) {
         pMonthCats[t.head] = (pMonthCats[t.head] || 0) + t.amount;
@@ -720,7 +736,7 @@
 
     lastAccounts = { SBI: sbi, 'Federal Bank': fed, Cash: cash };
 
-    document.getElementById('netTotal').innerText = fmt(netAll);
+    document.getElementById('netTotal').innerText = fmt(netPhysical);
     document.getElementById('balPersonal').innerText = fmt(balP);
     document.getElementById('balChurch').innerText = fmt(balC);
     document.getElementById('balDept').innerText = fmt(balD);
@@ -786,7 +802,7 @@
             <span class="badge badge-${t.category}">${t.category}</span>${t.head}
             ${t.pending ? '<span class="badge badge-Pending">Pending</span>' : ''}
           </div>
-          <div class="txn-meta">${t.date} • ${t.account} ${t.note ? '• ' + t.note : ''}</div>
+          <div class="txn-meta">${t.date} ${t.category === 'Loan' ? '' : '• ' + t.account} ${t.note ? '• ' + t.note : ''}</div>
         </div>
         <div>
           <div class="txn-amt ${t.type === 'Income' ? 'text-inc' : 'text-exp'}">
