@@ -39,6 +39,8 @@
 
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
     .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
+    .stat-box.clickable { cursor: pointer; }
+    .stat-box.clickable:active { background: #ede9fe; }
     .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
     .stat-val { font-size: 0.98rem; font-weight: 700; }
     .text-inc { color: var(--income); }
@@ -78,7 +80,8 @@
     }
 
     .cat-row {
-      display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 0; border-bottom: 1px dashed var(--border);
       font-size: 0.88rem;
     }
     .cat-row:last-child { border-bottom: none; }
@@ -150,8 +153,8 @@
           <div class="stat-label">സ്വന്തം</div>
           <div class="stat-val" id="balPersonal">₹0</div>
         </div>
-        <div class="stat-box" style="border-top: 3px solid var(--church);">
-          <div class="stat-label">പള്ളി (Holding)</div>
+        <div class="stat-box clickable" style="border-top: 3px solid var(--church);" onclick="openChurchModal()">
+          <div class="stat-label">പള്ളി (Holding) ⓘ</div>
           <div class="stat-val text-church" id="balChurch">₹0</div>
         </div>
         <div class="stat-box" style="border-top: 3px solid var(--dept);">
@@ -235,7 +238,7 @@
   </div>
 </nav>
 
-<!-- MODAL -->
+<!-- ENTRY MODAL -->
 <div class="modal-bg" id="entryModal">
   <div class="modal">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
@@ -292,6 +295,18 @@
   </div>
 </div>
 
+<!-- CHURCH BREAKDOWN POPUP MODAL -->
+<div class="modal-bg" id="churchModal" onclick="if(event.target===this) closeChurchModal()">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:1.08rem; color:var(--church);">പള്ളി ഫണ്ട് വിവരം (St. Benedict Unit)</h2>
+      <button onclick="closeChurchModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
+    </div>
+    <div id="churchBreakdownBody"></div>
+    <button class="btn-primary" style="background:var(--church); margin-top:12px;" onclick="closeChurchModal()">അടയ്ക്കുക</button>
+  </div>
+</div>
+
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycbx5KfC64xx672AwWUFrkPmOVJn_c6zsFQ1plk3MKnxy5WwwVDmH_lXFKzRtKu0B3lu4KA/exec";
   const CACHE_KEY = 'personal_master_cache';
@@ -301,6 +316,7 @@
   let syncQueue = [];
   let currentType = 'Expense';
   let isSyncing = false;
+  let lastChurchHeads = {};
 
   const headMap = {
     Personal: {
@@ -440,6 +456,31 @@
     document.getElementById('inpHead').innerHTML = list.map(h => `<option value="${h}">${h}</option>`).join('');
   }
 
+  function openChurchModal() {
+    const body = document.getElementById('churchBreakdownBody');
+    const entries = Object.entries(lastChurchHeads).sort((a, b) => a[1] - b[1]);
+    if (!entries.length) {
+      body.innerHTML = '<div style="color:var(--muted); font-size:0.9rem; padding:12px 0; text-align:center;">പള്ളി ഫണ്ട് എൻട്രികൾ ഒന്നുമില്ല</div>';
+    } else {
+      body.innerHTML = entries.map(([head, bal]) => {
+        let statusHtml = '';
+        if (bal < 0) {
+          statusHtml = `<div style="text-align:right;"><strong class="text-exp">${fmt(Math.abs(bal))}</strong><div style="font-size:0.7rem; color:var(--expense);">കിട്ടാനുണ്ട് (Receivable)</div></div>`;
+        } else if (bal > 0) {
+          statusHtml = `<div style="text-align:right;"><strong class="text-church">${fmt(bal)}</strong><div style="font-size:0.7rem; color:var(--church);">കൊടുക്കാനുണ്ട് / കയ്യിലുണ്ട്</div></div>`;
+        } else {
+          statusHtml = `<div style="text-align:right;"><strong class="text-inc">₹0</strong><div style="font-size:0.7rem; color:var(--income);">തീർന്നു (Settled)</div></div>`;
+        }
+        return `<div class="cat-row"><span style="font-weight:600;">${head}</span>${statusHtml}</div>`;
+      }).join('');
+    }
+    document.getElementById('churchModal').classList.add('open');
+  }
+
+  function closeChurchModal() {
+    document.getElementById('churchModal').classList.remove('open');
+  }
+
   function openModal(txn = null) {
     if (txn) {
       document.getElementById('modalTitle').innerText = 'എൻട്രി തിരുത്തുക';
@@ -526,13 +567,19 @@
     let sbi = 0, fed = 0, cash = 0;
     const nowMonth = new Date().toISOString().slice(0, 7);
     let pMonthCats = {};
+    lastChurchHeads = {};
 
     allTxns.forEach(t => {
       const val = t.type === 'Income' ? t.amount : -t.amount;
       netAll += val;
-      if (t.category === 'Church') balC += val;
-      else if (t.category === 'Department') balD += val;
-      else balP += val;
+      if (t.category === 'Church') {
+        balC += val;
+        lastChurchHeads[t.head] = (lastChurchHeads[t.head] || 0) + val;
+      } else if (t.category === 'Department') {
+        balD += val;
+      } else {
+        balP += val;
+      }
 
       if (t.account === 'SBI') sbi += val;
       else if (t.account === 'Federal Bank') fed += val;
