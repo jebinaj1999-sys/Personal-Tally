@@ -264,7 +264,8 @@
 
     <div class="form-group">
       <label id="lblHead">ഹെഡ് (Head)</label>
-      <select id="inpHead"></select>
+      <select id="inpHead" onchange="checkCustomHead()"></select>
+      <input type="text" id="inpHeadText" class="hidden" placeholder="പുതിയ ഹെഡ് / പേര് ടൈപ്പ് ചെയ്യുക..." style="margin-top:6px;">
     </div>
 
     <div class="form-group">
@@ -330,9 +331,12 @@
   const API_URL = "https://script.google.com/macros/s/AKfycbx5KfC64xx672AwWUFrkPmOVJn_c6zsFQ1plk3MKnxy5WwwVDmH_lXFKzRtKu0B3lu4KA/exec";
   const CACHE_KEY = 'personal_master_cache';
   const QUEUE_KEY = 'personal_master_queue';
+  const CUSTOM_HEADS_KEY = 'personal_master_custom_heads';
+  const CUSTOM_OPT_VAL = '__CUSTOM__';
 
   let allTxns = [];
   let syncQueue = [];
+  let customHeads = { Personal: { Income: [], Expense: [] }, Church: { Income: [], Expense: [] }, Department: { Income: [], Expense: [] }, Loan: { Income: [], Expense: [] } };
   let currentType = 'Expense';
   let isSyncing = false;
   let lastChurchHeads = {};
@@ -342,7 +346,7 @@
   const headMap = {
     Personal: {
       Income: ['ശമ്പളം (Salary)', 'മറ്റ് വരുമാനം', 'ബോണസ്/അലവൻസ്', 'റീഫണ്ട്', 'Opening Balance'],
-      Expense: ['ഭക്ഷണം (Food)', 'യാത്ര / പെട്രോൾ', 'വീട്ടുചിലവ്', 'ബില്ലുകൾ / റീചാർജ്', 'ആരോഗ്യം / മരുന്ന്', 'വസ്ത്രം / ഷോപ്പിംഗ്', 'മറ്റുള്ളവ']
+      Expense: ['ഭക്ഷണം (Food)', 'യാത്ര / പെട്രോൾ', 'വീട്ടുചിലവ്', 'ബില്ലുകൾ / റീചാർജ്', 'ആരോഗ്യം / മരുന്ന്', 'വസ്ത്രം / ഷോപ്പിംഗ്']
     },
     Church: {
       Income: [
@@ -350,15 +354,13 @@
         'അമ്പ് പിരിവ് (Ambu Pirivu)',
         'മരണ ഫണ്ട് (Marana Fund)',
         'പലിശ പിരിവ് (Interest)',
-        'മറ്റ് പള്ളി ഫണ്ട്',
         'Opening Balance'
       ],
       Expense: [
         'ശതാംശം (Shathasham)',
         'അമ്പ് പിരിവ് (Ambu Pirivu)',
         'മരണ ഫണ്ട് (Marana Fund)',
-        'പലിശ പിരിവ് (Interest)',
-        'മറ്റ് പള്ളി ഫണ്ട്'
+        'പലിശ പിരിവ് (Interest)'
       ]
     },
     Department: {
@@ -366,16 +368,31 @@
       Expense: ['Dept Fund Out (ചിലവ് / കൈമാറ്റം)']
     },
     Loan: {
-      Income: ['Friend 1 (കടം വാങ്ങിയത്)', 'Friend 2 (കടം വാങ്ങിയത്)', 'മറ്റ് കടം (Other Loan)'],
-      Expense: ['Friend 1 (തിരികെ കൊടുത്തത്)', 'Friend 2 (തിരികെ കൊടുത്തത്)', 'മറ്റ് കടം (Repaid)']
+      Income: [],
+      Expense: []
     }
   };
 
-  function normalizeLoanHead(head) {
-    if (!head) return 'മറ്റ് കടം';
-    if (head.includes('Friend 1')) return 'Friend 1';
-    if (head.includes('Friend 2')) return 'Friend 2';
-    return 'മറ്റ് കടം';
+  function getHeadList(cat, type) {
+    const base = (headMap[cat] && headMap[cat][type]) ? headMap[cat][type] : [];
+    const custom = (customHeads[cat] && customHeads[cat][type]) ? customHeads[cat][type] : [];
+    return [...new Set([...base, ...custom])];
+  }
+
+  function saveCustomHead(cat, type, newHead) {
+    const clean = newHead.trim();
+    if (!clean) return;
+    if (!customHeads[cat]) customHeads[cat] = { Income: [], Expense: [] };
+    if (!customHeads[cat][type]) customHeads[cat][type] = [];
+    if (!getHeadList(cat, type).includes(clean)) {
+      customHeads[cat][type].push(clean);
+      // For Church & Loan, also add to the opposite type so balances match easily
+      if (cat === 'Church' || cat === 'Loan') {
+        const opp = type === 'Income' ? 'Expense' : 'Income';
+        if (!customHeads[cat][opp].includes(clean)) customHeads[cat][opp].push(clean);
+      }
+      localStorage.setItem(CUSTOM_HEADS_KEY, JSON.stringify(customHeads));
+    }
   }
 
   function setStatus(text, state = 'online') {
@@ -391,16 +408,18 @@
 
   function init() {
     document.getElementById('inpDate').value = new Date().toISOString().split('T')[0];
-    setType('Expense');
 
     try {
       allTxns = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
       syncQueue = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+      const savedCH = JSON.parse(localStorage.getItem(CUSTOM_HEADS_KEY) || 'null');
+      if (savedCH) customHeads = savedCH;
     } catch (e) {
       allTxns = [];
       syncQueue = [];
     }
 
+    setType('Expense');
     renderAll();
 
     if ('serviceWorker' in navigator) {
@@ -484,8 +503,23 @@
 
   function updateHeads() {
     const cat = document.getElementById('inpCat').value;
-    const list = headMap[cat][currentType] || ['മറ്റുള്ളവ'];
-    document.getElementById('inpHead').innerHTML = list.map(h => `<option value="${h}">${h}</option>`).join('');
+    const sel = document.getElementById('inpHead');
+    const list = getHeadList(cat, currentType);
+    const opts = list.map(h => `<option value="${h}">${h}</option>`);
+    opts.push(`<option value="${CUSTOM_OPT_VAL}">+ കസ്റ്റം ഹെഡ് (Add Custom)</option>`);
+    sel.innerHTML = opts.join('');
+    checkCustomHead();
+  }
+
+  function checkCustomHead() {
+    const sel = document.getElementById('inpHead');
+    const txt = document.getElementById('inpHeadText');
+    if (sel.value === CUSTOM_OPT_VAL) {
+      txt.classList.remove('hidden');
+      txt.focus();
+    } else {
+      txt.classList.add('hidden');
+    }
   }
 
   function openAccountModal() {
@@ -552,13 +586,22 @@
   function closeLoanModal() { document.getElementById('loanModal').classList.remove('open'); }
 
   function openModal(txn = null) {
+    document.getElementById('inpHeadText').value = '';
     if (txn) {
       document.getElementById('modalTitle').innerText = 'എൻട്രി തിരുത്തുക';
       document.getElementById('editId').value = txn.id;
       document.getElementById('inpCat').value = txn.category || 'Personal';
       setType(txn.type);
       document.getElementById('inpDate').value = txn.date;
-      document.getElementById('inpHead').value = txn.head;
+      const sel = document.getElementById('inpHead');
+      const list = getHeadList(txn.category || 'Personal', txn.type);
+      if (list.includes(txn.head)) {
+        sel.value = txn.head;
+      } else {
+        sel.value = CUSTOM_OPT_VAL;
+        document.getElementById('inpHeadText').value = txn.head;
+      }
+      checkCustomHead();
       document.getElementById('inpAccount').value = txn.account;
       document.getElementById('inpAmount').value = txn.amount;
       document.getElementById('inpNote').value = txn.note;
@@ -580,15 +623,25 @@
     const amount = parseFloat(document.getElementById('inpAmount').value);
     if (!amount || amount <= 0) { alert('ദയവായി ശരിയായ തുക നൽകുക'); return; }
 
+    const catVal = document.getElementById('inpCat').value;
+    const selHead = document.getElementById('inpHead').value;
+    let headVal = selHead;
+
+    if (selHead === CUSTOM_OPT_VAL) {
+      headVal = document.getElementById('inpHeadText').value.trim();
+      if (!headVal) { alert('ദയവായി കസ്റ്റം ഹെഡ് പേര് നൽകുക'); return; }
+      saveCustomHead(catVal, currentType, headVal);
+    }
+
     const editId = document.getElementById('editId').value;
     const tempId = editId || ('LOCAL-' + Date.now());
 
     const record = {
       id: editId,
       date: document.getElementById('inpDate').value,
-      category: document.getElementById('inpCat').value,
+      category: catVal,
       type: currentType,
-      head: document.getElementById('inpHead').value,
+      head: headVal,
       account: document.getElementById('inpAccount').value,
       amount: amount,
       note: document.getElementById('inpNote').value.trim()
@@ -650,7 +703,7 @@
         balD += val;
       } else if (t.category === 'Loan') {
         balL += val;
-        const lKey = normalizeLoanHead(t.head);
+        const lKey = (t.head || 'കടം').trim();
         lastLoanHeads[lKey] = (lastLoanHeads[lKey] || 0) + val;
       } else {
         balP += val;
