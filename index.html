@@ -14,6 +14,7 @@
       --expense: #dc2626;
       --church: #7c3aed;
       --dept: #ea580c;
+      --loan: #0f766e;
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #0f172a;
@@ -37,17 +38,19 @@
     .sync-dot.offline { background: #dc2626; }
     .sync-dot.pending { background: #f59e0b; }
 
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
     .stat-box.clickable { cursor: pointer; transition: background 0.15s; }
     .stat-box.clickable:active { background: #dbeafe; }
     .stat-box.clickable-church:active { background: #ede9fe; }
-    .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
-    .stat-val { font-size: 0.98rem; font-weight: 700; }
+    .stat-box.clickable-loan:active { background: #ccfbf1; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .stat-val { font-size: 1.02rem; font-weight: 700; }
     .text-inc { color: var(--income); }
     .text-exp { color: var(--expense); }
     .text-church { color: var(--church); }
     .text-dept { color: var(--dept); }
+    .text-loan { color: var(--loan); }
 
     .badge {
       display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700;
@@ -56,6 +59,7 @@
     .badge-Personal { background: #dbeafe; color: #1e40af; }
     .badge-Church { background: #ede9fe; color: #5b21b6; }
     .badge-Department { background: #ffedd5; color: #c2410c; }
+    .badge-Loan { background: #ccfbf1; color: #115e59; }
     .badge-Pending { background: #fef3c7; color: #92400e; font-size: 0.62rem; margin-left: 4px; }
 
     .filter-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
@@ -154,7 +158,7 @@
       <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance)</div>
       <div id="netTotal" style="font-size:1.85rem; font-weight:800; color:var(--primary);">₹0</div>
       
-      <div class="grid-3">
+      <div class="grid-2">
         <div class="stat-box clickable" style="border-top: 3px solid var(--primary);" onclick="openAccountModal()">
           <div class="stat-label">സ്വന്തം ⓘ</div>
           <div class="stat-val" id="balPersonal">₹0</div>
@@ -166,6 +170,10 @@
         <div class="stat-box" style="border-top: 3px solid var(--dept);">
           <div class="stat-label">ഡിപ്പാർട്ട്മെന്റ്</div>
           <div class="stat-val text-dept" id="balDept">₹0</div>
+        </div>
+        <div class="stat-box clickable clickable-loan" style="border-top: 3px solid var(--loan);" onclick="openLoanModal()">
+          <div class="stat-label">കടം (Debt) ⓘ</div>
+          <div class="stat-val text-loan" id="balLoan">₹0</div>
         </div>
       </div>
     </div>
@@ -196,6 +204,7 @@
           <option value="Personal">സ്വന്തം</option>
           <option value="Church">പള്ളി ഫണ്ട്</option>
           <option value="Department">ഡിപ്പാർട്ട്മെന്റ്</option>
+          <option value="Loan">കടം (Loan)</option>
         </select>
         <select id="filterAcc" onchange="renderAll()">
           <option value="ALL">എല്ലാ അക്കൗണ്ടും</option>
@@ -239,6 +248,7 @@
         <option value="Personal">സ്വന്തം വരവ് / ചിലവ് (Personal)</option>
         <option value="Church">പള്ളി ഫണ്ട് മാറ്റം (Church In/Out)</option>
         <option value="Department">ഡിപ്പാർട്ട്മെന്റ് ഫണ്ട് മാറ്റം (Dept In/Out)</option>
+        <option value="Loan">കടം / Loan (Borrowed / Repaid)</option>
       </select>
     </div>
 
@@ -253,7 +263,7 @@
     </div>
 
     <div class="form-group">
-      <label>ഹെഡ് (Head)</label>
+      <label id="lblHead">ഹെഡ് (Head)</label>
       <select id="inpHead"></select>
     </div>
 
@@ -272,7 +282,7 @@
     </div>
 
     <div class="form-group">
-      <label>കുറിപ്പ് (Note)</label>
+      <label>കുറിപ്പ് / പേര് (Note)</label>
       <input type="text" id="inpNote" placeholder="വിവരണം...">
     </div>
 
@@ -304,6 +314,18 @@
   </div>
 </div>
 
+<!-- LOAN BREAKDOWN POPUP MODAL -->
+<div class="modal-bg" id="loanModal" onclick="if(event.target===this) closeLoanModal()">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:1.08rem; color:var(--loan);">കടം വിവരം (Friends Debt)</h2>
+      <button onclick="closeLoanModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
+    </div>
+    <div id="loanBreakdownBody"></div>
+    <button class="btn-primary" style="background:var(--loan); margin-top:12px;" onclick="closeLoanModal()">അടയ്ക്കുക</button>
+  </div>
+</div>
+
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycbx5KfC64xx672AwWUFrkPmOVJn_c6zsFQ1plk3MKnxy5WwwVDmH_lXFKzRtKu0B3lu4KA/exec";
   const CACHE_KEY = 'personal_master_cache';
@@ -314,6 +336,7 @@
   let currentType = 'Expense';
   let isSyncing = false;
   let lastChurchHeads = {};
+  let lastLoanHeads = {};
   let lastAccounts = { SBI: 0, 'Federal Bank': 0, Cash: 0 };
 
   const headMap = {
@@ -341,8 +364,19 @@
     Department: {
       Income: ['Dept Fund In (കയ്യിൽ ലഭിച്ചത്)', 'Opening Balance'],
       Expense: ['Dept Fund Out (ചിലവ് / കൈമാറ്റം)']
+    },
+    Loan: {
+      Income: ['Friend 1 (കടം വാങ്ങിയത്)', 'Friend 2 (കടം വാങ്ങിയത്)', 'മറ്റ് കടം (Other Loan)'],
+      Expense: ['Friend 1 (തിരികെ കൊടുത്തത്)', 'Friend 2 (തിരികെ കൊടുത്തത്)', 'മറ്റ് കടം (Repaid)']
     }
   };
+
+  function normalizeLoanHead(head) {
+    if (!head) return 'മറ്റ് കടം';
+    if (head.includes('Friend 1')) return 'Friend 1';
+    if (head.includes('Friend 2')) return 'Friend 2';
+    return 'മറ്റ് കടം';
+  }
 
   function setStatus(text, state = 'online') {
     document.getElementById('syncStatus').innerText = text;
@@ -469,9 +503,7 @@
     document.getElementById('accountModal').classList.add('open');
   }
 
-  function closeAccountModal() {
-    document.getElementById('accountModal').classList.remove('open');
-  }
+  function closeAccountModal() { document.getElementById('accountModal').classList.remove('open'); }
 
   function openChurchModal() {
     const body = document.getElementById('churchBreakdownBody');
@@ -494,9 +526,30 @@
     document.getElementById('churchModal').classList.add('open');
   }
 
-  function closeChurchModal() {
-    document.getElementById('churchModal').classList.remove('open');
+  function closeChurchModal() { document.getElementById('churchModal').classList.remove('open'); }
+
+  function openLoanModal() {
+    const body = document.getElementById('loanBreakdownBody');
+    const entries = Object.entries(lastLoanHeads).sort((a, b) => b[1] - a[1]);
+    if (!entries.length) {
+      body.innerHTML = '<div style="color:var(--muted); font-size:0.9rem; padding:12px 0; text-align:center;">കടം എൻട്രികൾ ഒന്നുമില്ല</div>';
+    } else {
+      body.innerHTML = entries.map(([head, bal]) => {
+        let statusHtml = '';
+        if (bal > 0) {
+          statusHtml = `<div style="text-align:right;"><strong class="text-exp">${fmt(bal)}</strong><div style="font-size:0.7rem; color:var(--expense);">കൊടുക്കാനുണ്ട് (To Pay)</div></div>`;
+        } else if (bal < 0) {
+          statusHtml = `<div style="text-align:right;"><strong class="text-inc">${fmt(Math.abs(bal))}</strong><div style="font-size:0.7rem; color:var(--income);">കൂടുതൽ കൊടുത്തു</div></div>`;
+        } else {
+          statusHtml = `<div style="text-align:right;"><strong class="text-inc">₹0</strong><div style="font-size:0.7rem; color:var(--income);">തീർന്നു (Settled)</div></div>`;
+        }
+        return `<div class="cat-row"><span style="font-weight:600;">${head}</span>${statusHtml}</div>`;
+      }).join('');
+    }
+    document.getElementById('loanModal').classList.add('open');
   }
+
+  function closeLoanModal() { document.getElementById('loanModal').classList.remove('open'); }
 
   function openModal(txn = null) {
     if (txn) {
@@ -580,11 +633,12 @@
   function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
   function renderAll() {
-    let netAll = 0, balP = 0, balC = 0, balD = 0;
+    let netAll = 0, balP = 0, balC = 0, balD = 0, balL = 0;
     let sbi = 0, fed = 0, cash = 0;
     const nowMonth = new Date().toISOString().slice(0, 7);
     let pMonthCats = {};
     lastChurchHeads = {};
+    lastLoanHeads = {};
 
     allTxns.forEach(t => {
       const val = t.type === 'Income' ? t.amount : -t.amount;
@@ -594,6 +648,10 @@
         lastChurchHeads[t.head] = (lastChurchHeads[t.head] || 0) + val;
       } else if (t.category === 'Department') {
         balD += val;
+      } else if (t.category === 'Loan') {
+        balL += val;
+        const lKey = normalizeLoanHead(t.head);
+        lastLoanHeads[lKey] = (lastLoanHeads[lKey] || 0) + val;
       } else {
         balP += val;
       }
@@ -613,6 +671,7 @@
     document.getElementById('balPersonal').innerText = fmt(balP);
     document.getElementById('balChurch').innerText = fmt(balC);
     document.getElementById('balDept').innerText = fmt(balD);
+    document.getElementById('balLoan').innerText = fmt(balL);
     document.getElementById('curMonthLabel').innerText = nowMonth;
 
     const dashCatDiv = document.getElementById('dashCategoryList');
