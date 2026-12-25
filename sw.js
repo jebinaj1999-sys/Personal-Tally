@@ -1,4 +1,4 @@
-const CACHE_NAME = 'personal-tally-v3';
+const CACHE_NAME = 'personal-tally-v4';
 const ASSETS = ['/Personal-Tally/', '/Personal-Tally/index.html', '/Personal-Tally/manifest.json', '/Personal-Tally/icon.png'];
 
 self.addEventListener('install', (e) => {
