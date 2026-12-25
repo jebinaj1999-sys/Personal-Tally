@@ -37,7 +37,10 @@
     .sync-dot.offline { background: #dc2626; }
     .sync-dot.pending { background: #f59e0b; }
 
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .clickable-area { cursor: pointer; border-radius: 8px; padding: 4px; margin: -4px; transition: background 0.15s; }
+    .clickable-area:active { background: #eff6ff; }
+
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
     .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
     .stat-box.clickable { cursor: pointer; }
     .stat-box.clickable:active { background: #ede9fe; }
@@ -81,8 +84,8 @@
 
     .cat-row {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 0; border-bottom: 1px dashed var(--border);
-      font-size: 0.88rem;
+      padding: 10px 0; border-bottom: 1px dashed var(--border);
+      font-size: 0.92rem;
     }
     .cat-row:last-child { border-bottom: none; }
 
@@ -145,8 +148,10 @@
   <!-- DASHBOARD -->
   <div id="tab-dash">
     <div class="card">
-      <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance)</div>
-      <div id="netTotal" style="font-size:1.75rem; font-weight:800; color:var(--primary);">₹0</div>
+      <div class="clickable-area" onclick="openAccountModal()">
+        <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance) ⓘ</div>
+        <div id="netTotal" style="font-size:1.85rem; font-weight:800; color:var(--primary);">₹0</div>
+      </div>
       
       <div class="grid-3">
         <div class="stat-box" style="border-top: 3px solid var(--primary);">
@@ -160,22 +165,6 @@
         <div class="stat-box" style="border-top: 3px solid var(--dept);">
           <div class="stat-label">ഡിപ്പാർട്ട്മെന്റ്</div>
           <div class="stat-val text-dept" id="balDept">₹0</div>
-        </div>
-      </div>
-
-      <div style="font-size:0.72rem; color:var(--muted); margin: 12px 0 4px 0; font-weight:600;">അക്കൗണ്ട് തിരിച്ചുള്ള ബാലൻസ്</div>
-      <div class="grid-3">
-        <div class="stat-box">
-          <div class="stat-label">SBI</div>
-          <div class="stat-val" id="balSBI">₹0</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Federal Bank</div>
-          <div class="stat-val" id="balFed">₹0</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Cash</div>
-          <div class="stat-val" id="balCash">₹0</div>
         </div>
       </div>
     </div>
@@ -295,6 +284,18 @@
   </div>
 </div>
 
+<!-- ACCOUNT BREAKDOWN POPUP MODAL -->
+<div class="modal-bg" id="accountModal" onclick="if(event.target===this) closeAccountModal()">
+  <div class="modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0; font-size:1.08rem; color:var(--primary);">അക്കൗണ്ട് തിരിച്ചുള്ള ബാലൻസ്</h2>
+      <button onclick="closeAccountModal()" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
+    </div>
+    <div id="accountBreakdownBody"></div>
+    <button class="btn-primary" style="margin-top:12px;" onclick="closeAccountModal()">അടയ്ക്കുക</button>
+  </div>
+</div>
+
 <!-- CHURCH BREAKDOWN POPUP MODAL -->
 <div class="modal-bg" id="churchModal" onclick="if(event.target===this) closeChurchModal()">
   <div class="modal">
@@ -317,6 +318,7 @@
   let currentType = 'Expense';
   let isSyncing = false;
   let lastChurchHeads = {};
+  let lastAccounts = { SBI: 0, 'Federal Bank': 0, Cash: 0 };
 
   const headMap = {
     Personal: {
@@ -456,6 +458,25 @@
     document.getElementById('inpHead').innerHTML = list.map(h => `<option value="${h}">${h}</option>`).join('');
   }
 
+  function openAccountModal() {
+    const body = document.getElementById('accountBreakdownBody');
+    body.innerHTML = [
+      { name: 'SBI', val: lastAccounts.SBI },
+      { name: 'Federal Bank', val: lastAccounts['Federal Bank'] },
+      { name: 'Cash (കയ്യിലുള്ളത്)', val: lastAccounts.Cash }
+    ].map(acc => `
+      <div class="cat-row">
+        <span style="font-weight:600;">${acc.name}</span>
+        <strong style="font-size:1.02rem; color:${acc.val < 0 ? 'var(--expense)' : 'var(--primary)'};">${fmt(acc.val)}</strong>
+      </div>
+    `).join('');
+    document.getElementById('accountModal').classList.add('open');
+  }
+
+  function closeAccountModal() {
+    document.getElementById('accountModal').classList.remove('open');
+  }
+
   function openChurchModal() {
     const body = document.getElementById('churchBreakdownBody');
     const entries = Object.entries(lastChurchHeads).sort((a, b) => a[1] - b[1]);
@@ -590,13 +611,12 @@
       }
     });
 
+    lastAccounts = { SBI: sbi, 'Federal Bank': fed, Cash: cash };
+
     document.getElementById('netTotal').innerText = fmt(netAll);
     document.getElementById('balPersonal').innerText = fmt(balP);
     document.getElementById('balChurch').innerText = fmt(balC);
     document.getElementById('balDept').innerText = fmt(balD);
-    document.getElementById('balSBI').innerText = fmt(sbi);
-    document.getElementById('balFed').innerText = fmt(fed);
-    document.getElementById('balCash').innerText = fmt(cash);
     document.getElementById('curMonthLabel').innerText = nowMonth;
 
     const dashCatDiv = document.getElementById('dashCategoryList');
