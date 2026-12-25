@@ -405,6 +405,16 @@
     localStorage.setItem(QUEUE_KEY, JSON.stringify(syncQueue));
   }
 
+  function sortTxns() {
+    allTxns.sort((a, b) => {
+      const dateDiff = new Date(b.date) - new Date(a.date);
+      if (dateDiff !== 0) return dateDiff;
+      const idA = parseInt(String(a.id).replace(/\D/g, '')) || 0;
+      const idB = parseInt(String(b.id).replace(/\D/g, '')) || 0;
+      return idB - idA;
+    });
+  }
+
   function init() {
     document.getElementById('inpDate').value = new Date().toISOString().split('T')[0];
 
@@ -505,7 +515,6 @@
     const sel = document.getElementById('inpHead');
     const accGroup = document.getElementById('accGroup');
 
-    // Only Personal affects SBI / Federal Bank / Cash
     if (cat === 'Personal') {
       accGroup.classList.remove('hidden');
     } else {
@@ -670,7 +679,6 @@
     } else {
       allTxns.unshift(displayRecord);
     }
-    allTxns.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     syncQueue.push({ action: 'save', record: record });
     saveLocal();
@@ -702,6 +710,7 @@
   function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
 
   function renderAll() {
+    sortTxns();
     let balP = 0, balC = 0, balD = 0, balL = 0;
     let sbi = 0, fed = 0, cash = 0;
     const nowMonth = new Date().toISOString().slice(0, 7);
@@ -713,7 +722,6 @@
       const val = t.type === 'Income' ? t.amount : -t.amount;
 
       if (t.category === 'Personal') {
-        // ONLY Personal entries affect your actual Bank + Cash balance
         balP += val;
         if (t.account === 'SBI') sbi += val;
         else if (t.account === 'Federal Bank') fed += val;
@@ -736,7 +744,6 @@
 
     lastAccounts = { SBI: sbi, 'Federal Bank': fed, Cash: cash };
 
-    // Total Physical Balance = ONLY Personal Bank + Cash
     document.getElementById('netTotal').innerText = fmt(balP);
     document.getElementById('balPersonal').innerText = fmt(balP);
     document.getElementById('balChurch').innerText = fmt(balC);
