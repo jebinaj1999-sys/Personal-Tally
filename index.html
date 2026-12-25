@@ -184,6 +184,14 @@
       </div>
       <div id="dashCategoryList"></div>
     </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:8px; display:flex; justify-content:space-between; font-size:0.95rem;">
+        <span>പള്ളി ഫണ്ട് ഹെഡ് തിരിച്ചുള്ള ബാലൻസ്</span>
+        <span style="font-size:0.75rem; color:var(--church); font-weight:600;">St. Benedict Unit</span>
+      </div>
+      <div id="dashChurchHeadList"></div>
+    </div>
   </div>
 
   <!-- TALLY -->
@@ -308,8 +316,21 @@
       Expense: ['ഭക്ഷണം (Food)', 'യാത്ര / പെട്രോൾ', 'വീട്ടുചിലവ്', 'ബില്ലുകൾ / റീചാർജ്', 'ആരോഗ്യം / മരുന്ന്', 'വസ്ത്രം / ഷോപ്പിംഗ്', 'മറ്റുള്ളവ']
     },
     Church: {
-      Income: ['Church Fund In (കയ്യിൽ ലഭിച്ചത്)', 'Opening Balance'],
-      Expense: ['Church Fund Out (കൈമാറിയത് / ചിലവ്)']
+      Income: [
+        'ശതാംശം (Shathasham)',
+        'അമ്പ് പിരിവ് (Ambu Pirivu)',
+        'മരണ ഫണ്ട് (Marana Fund)',
+        'പലിശ പിരിവ് (Interest)',
+        'മറ്റ് പള്ളി ഫണ്ട്',
+        'Opening Balance'
+      ],
+      Expense: [
+        'ശതാംശം (Shathasham)',
+        'അമ്പ് പിരിവ് (Ambu Pirivu)',
+        'മരണ ഫണ്ട് (Marana Fund)',
+        'പലിശ പിരിവ് (Interest)',
+        'മറ്റ് പള്ളി ഫണ്ട്'
+      ]
     },
     Department: {
       Income: ['Dept Fund In (കയ്യിൽ ലഭിച്ചത്)', 'Opening Balance'],
@@ -513,13 +534,19 @@
     let sbi = 0, fed = 0, cash = 0;
     const nowMonth = new Date().toISOString().slice(0, 7);
     let pMonthCats = {};
+    let churchHeads = {};
 
     allTxns.forEach(t => {
       const val = t.type === 'Income' ? t.amount : -t.amount;
       netAll += val;
-      if (t.category === 'Church') balC += val;
-      else if (t.category === 'Department') balD += val;
-      else balP += val;
+      if (t.category === 'Church') {
+        balC += val;
+        churchHeads[t.head] = (churchHeads[t.head] || 0) + val;
+      } else if (t.category === 'Department') {
+        balD += val;
+      } else {
+        balP += val;
+      }
 
       if (t.account === 'SBI') sbi += val;
       else if (t.account === 'Federal Bank') fed += val;
@@ -544,6 +571,12 @@
     dashCatDiv.innerHTML = sortedCats.length 
       ? sortedCats.map(([k, v]) => `<div class="cat-row"><span>${k}</span><strong class="text-exp">${fmt(v)}</strong></div>`).join('')
       : '<div style="color:var(--muted); font-size:0.85rem;">ഈ മാസം സ്വന്തം ചിലവുകൾ ഒന്നുമില്ല</div>';
+
+    const dashChurchDiv = document.getElementById('dashChurchHeadList');
+    const churchEntries = Object.entries(churchHeads).sort((a, b) => b[1] - a[1]);
+    dashChurchDiv.innerHTML = churchEntries.length
+      ? churchEntries.map(([k, v]) => `<div class="cat-row"><span>${k}</span><strong class="${v >= 0 ? 'text-church' : 'text-exp'}">${fmt(v)}</strong></div>`).join('')
+      : '<div style="color:var(--muted); font-size:0.85rem;">പള്ളി ഫണ്ട് എൻട്രികൾ ഒന്നുമില്ല</div>';
 
     const monthly = {};
     allTxns.forEach(t => {
