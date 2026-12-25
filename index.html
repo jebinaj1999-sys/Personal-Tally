@@ -38,6 +38,21 @@
     .sync-dot.offline { background: #dc2626; }
     .sync-dot.pending { background: #f59e0b; }
 
+    .summary-strip {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;
+      margin-bottom: 12px;
+    }
+    .sum-box {
+      padding: 10px 6px; border-radius: 10px; text-align: center;
+      border: 1px solid var(--border); background: #f8fafc;
+    }
+    .sum-box.need { background: #fef2f2; border-color: #fecaca; }
+    .sum-box.have { background: #eff6ff; border-color: #bfdbfe; }
+    .sum-box.short { background: #fff7ed; border-color: #fed7aa; }
+    .sum-box.safe { background: #f0fdf4; border-color: #bbf7d0; }
+    .sum-label { font-size: 0.68rem; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+    .sum-val { font-size: 0.98rem; font-weight: 800; }
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
     .stat-box.clickable { cursor: pointer; transition: background 0.15s; }
@@ -51,6 +66,7 @@
     .text-church { color: var(--church); }
     .text-dept { color: var(--dept); }
     .text-loan { color: var(--loan); }
+    .text-primary { color: var(--primary); }
 
     .badge {
       display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 700;
@@ -155,12 +171,25 @@
   <!-- DASHBOARD (Includes Monthly Tally) -->
   <div id="tab-dash">
     <div class="card">
-      <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Personal Bank + Cash)</div>
-      <div id="netTotal" style="font-size:1.85rem; font-weight:800; color:var(--primary);">₹0</div>
-      
+      <!-- NEW: Needed vs Have vs To Arrange -->
+      <div class="summary-strip">
+        <div class="sum-box have">
+          <div class="sum-label">കയ്യിലുള്ളത്</div>
+          <div class="sum-val text-primary" id="sumHave">₹0</div>
+        </div>
+        <div class="sum-box need">
+          <div class="sum-label">ഉണ്ടാവേണ്ടത്</div>
+          <div class="sum-val text-exp" id="sumNeed">₹0</div>
+        </div>
+        <div class="sum-box short" id="sumDiffBox">
+          <div class="sum-label" id="sumDiffLabel">ഇനി ഉണ്ടാക്കേണ്ടത്</div>
+          <div class="sum-val text-dept" id="sumDiff">₹0</div>
+        </div>
+      </div>
+
       <div class="grid-2">
         <div class="stat-box clickable" style="border-top: 3px solid var(--primary);" onclick="openAccountModal()">
-          <div class="stat-label">സ്വന്തം ⓘ</div>
+          <div class="stat-label">സ്വന്തം (Bank + Cash) ⓘ</div>
           <div class="stat-val" id="balPersonal">₹0</div>
         </div>
         <div class="stat-box clickable clickable-church" style="border-top: 3px solid var(--church);" onclick="openChurchModal()">
@@ -744,7 +773,29 @@
 
     lastAccounts = { SBI: sbi, 'Federal Bank': fed, Cash: cash };
 
-    document.getElementById('netTotal').innerText = fmt(balP);
+    // Total Needed = Only positive obligations (payable) from Church, Dept, and Loan
+    const totalNeeded = Math.max(0, balC) + Math.max(0, balD) + Math.max(0, balL);
+    const diff = totalNeeded - balP;
+
+    document.getElementById('sumHave').innerText = fmt(balP);
+    document.getElementById('sumNeed').innerText = fmt(totalNeeded);
+
+    const diffBox = document.getElementById('sumDiffBox');
+    const diffLabel = document.getElementById('sumDiffLabel');
+    const diffVal = document.getElementById('sumDiff');
+
+    if (diff > 0) {
+      diffBox.className = 'sum-box short';
+      diffLabel.innerText = 'ഇനി ഉണ്ടാക്കേണ്ടത്';
+      diffVal.className = 'sum-val text-dept';
+      diffVal.innerText = fmt(diff);
+    } else {
+      diffBox.className = 'sum-box safe';
+      diffLabel.innerText = 'മിച്ചം (Safe)';
+      diffVal.className = 'sum-val text-inc';
+      diffVal.innerText = fmt(Math.abs(diff));
+    }
+
     document.getElementById('balPersonal').innerText = fmt(balP);
     document.getElementById('balChurch').innerText = fmt(balC);
     document.getElementById('balDept').innerText = fmt(balD);
