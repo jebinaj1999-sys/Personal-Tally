@@ -37,13 +37,11 @@
     .sync-dot.offline { background: #dc2626; }
     .sync-dot.pending { background: #f59e0b; }
 
-    .clickable-area { cursor: pointer; border-radius: 8px; padding: 4px; margin: -4px; transition: background 0.15s; }
-    .clickable-area:active { background: #eff6ff; }
-
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
     .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
-    .stat-box.clickable { cursor: pointer; }
-    .stat-box.clickable:active { background: #ede9fe; }
+    .stat-box.clickable { cursor: pointer; transition: background 0.15s; }
+    .stat-box.clickable:active { background: #dbeafe; }
+    .stat-box.clickable-church:active { background: #ede9fe; }
     .stat-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
     .stat-val { font-size: 0.98rem; font-weight: 700; }
     .text-inc { color: var(--income); }
@@ -84,10 +82,15 @@
 
     .cat-row {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 0; border-bottom: 1px dashed var(--border);
-      font-size: 0.92rem;
+      padding: 9px 0; border-bottom: 1px dashed var(--border);
+      font-size: 0.9rem;
     }
     .cat-row:last-child { border-bottom: none; }
+
+    .section-title {
+      font-size: 0.82rem; font-weight: 700; color: var(--muted);
+      margin: 14px 4px 8px 4px; text-transform: uppercase; letter-spacing: 0.3px;
+    }
 
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; height: 60px;
@@ -96,9 +99,9 @@
     }
     .nav-item {
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      color: var(--muted); font-size: 0.75rem; font-weight: 600; cursor: pointer; gap: 2px;
+      color: var(--muted); font-size: 0.78rem; font-weight: 600; cursor: pointer; gap: 2px;
     }
-    .nav-item .nav-icon { font-size: 1.2rem; }
+    .nav-item .nav-icon { font-size: 1.25rem; }
     .nav-item.active { color: var(--primary); }
 
     .fab {
@@ -145,20 +148,18 @@
     <span id="syncStatus">Ready</span>
   </div>
 
-  <!-- DASHBOARD -->
+  <!-- DASHBOARD (Includes Monthly Tally) -->
   <div id="tab-dash">
     <div class="card">
-      <div class="clickable-area" onclick="openAccountModal()">
-        <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance) ⓘ</div>
-        <div id="netTotal" style="font-size:1.85rem; font-weight:800; color:var(--primary);">₹0</div>
-      </div>
+      <div class="stat-label">കയ്യിലുള്ള / ബാങ്കിലെ ആകെ തുക (Total Physical Balance)</div>
+      <div id="netTotal" style="font-size:1.85rem; font-weight:800; color:var(--primary);">₹0</div>
       
       <div class="grid-3">
-        <div class="stat-box" style="border-top: 3px solid var(--primary);">
-          <div class="stat-label">സ്വന്തം</div>
+        <div class="stat-box clickable" style="border-top: 3px solid var(--primary);" onclick="openAccountModal()">
+          <div class="stat-label">സ്വന്തം ⓘ</div>
           <div class="stat-val" id="balPersonal">₹0</div>
         </div>
-        <div class="stat-box clickable" style="border-top: 3px solid var(--church);" onclick="openChurchModal()">
+        <div class="stat-box clickable clickable-church" style="border-top: 3px solid var(--church);" onclick="openChurchModal()">
           <div class="stat-label">പള്ളി (Holding) ⓘ</div>
           <div class="stat-val text-church" id="balChurch">₹0</div>
         </div>
@@ -176,10 +177,8 @@
       </div>
       <div id="dashCategoryList"></div>
     </div>
-  </div>
 
-  <!-- TALLY -->
-  <div id="tab-tally" class="hidden">
+    <div class="section-title">മാസ ടാലി (Monthly Tally)</div>
     <div id="tallyList"></div>
   </div>
 
@@ -212,14 +211,11 @@
 
 <button class="fab" onclick="openModal()">+</button>
 
+<!-- BOTTOM NAV (2 TABS ONLY) -->
 <nav class="bottom-nav">
   <div class="nav-item active" onclick="switchTab('dash')">
     <span class="nav-icon">📊</span>
     <span>ഡാഷ്‌ബോർഡ്</span>
-  </div>
-  <div class="nav-item" onclick="switchTab('tally')">
-    <span class="nav-icon">📅</span>
-    <span>മാസ ടാലി</span>
   </div>
   <div class="nav-item" onclick="switchTab('history')">
     <span class="nav-icon">📋</span>
@@ -439,8 +435,8 @@
 
   function switchTab(tab) {
     document.querySelectorAll('.nav-item').forEach(t => t.classList.remove('active'));
-    ['dash', 'tally', 'history'].forEach(id => document.getElementById('tab-' + id).classList.add('hidden'));
-    const idx = tab === 'dash' ? 0 : tab === 'tally' ? 1 : 2;
+    ['dash', 'history'].forEach(id => document.getElementById('tab-' + id).classList.add('hidden'));
+    const idx = tab === 'dash' ? 0 : 1;
     document.querySelectorAll('.nav-item')[idx].classList.add('active');
     document.getElementById('tab-' + tab).classList.remove('hidden');
   }
@@ -655,7 +651,7 @@
           </div>
           ${hRows || '<div style="font-size:0.8rem; color:var(--muted);">ചിലവുകൾ ഇല്ല</div>'}
         </div>`;
-    }).join('') : '<div class="card">സ്വന്തം എൻട്രികൾ ലഭ്യമല്ല</div>';
+    }).join('') : '<div class="card" style="color:var(--muted); font-size:0.85rem;">സ്വന്തം എൻട്രികൾ ലഭ്യമല്ല</div>';
 
     const fromD = document.getElementById('fromDate').value;
     const toD = document.getElementById('toDate').value;
